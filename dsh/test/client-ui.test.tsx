@@ -787,8 +787,13 @@ function setInputValue(input: HTMLInputElement, value: string): void {
   );
 }
 
+const remoteGateways = [
+  ["0.3.0-rc.4", "remote."],
+  ["0.4.0-rc.1", "remote:"],
+];
+
 describe("dist/client.js ModuleLoader bundle & native DSH UI contracts", () => {
-  it("loads dist/client.js with ONLY react + dsh-client-ui-primitives/client, zero fabricated tokens or light hex fallbacks, and enforces progressive disclosure", async () => {
+  it.each(remoteGateways)("DSH %s (%s) loads dist/client.js with ONLY react + dsh-client-ui-primitives/client, zero fabricated tokens or light hex fallbacks, and enforces progressive disclosure", async (_version, prefix) => {
     expect(fs.existsSync(CLIENT_BUNDLE_PATH)).toBe(true);
     const bundleSource = fs.readFileSync(CLIENT_BUNDLE_PATH, "utf8");
 
@@ -1081,7 +1086,7 @@ describe("dist/client.js ModuleLoader bundle & native DSH UI contracts", () => {
       const applyCleanup = await loadedModule!.apply({
         get(name: string) {
           if (name === "pluginNavigation") return { openBundle: (name: string) => openedBundles.push(name) };
-          if (name === "remote.agentRemote") return remoteNamespaceService;
+          if (name === `${prefix}agentRemote`) return remoteNamespaceService;
           if (name === "sidebarRight") {
             return {
               commandTarget() {
@@ -2970,7 +2975,7 @@ describe("dist/client.js ModuleLoader bundle & native DSH UI contracts", () => {
     }
   });
 
-  it("SandboxPillSlot uses modelDirectories + remote.llm allowlist and hides on blank acp-* defaults, loading, and non-builtin providers", async () => {
+  it.each(remoteGateways)("DSH %s (%s) SandboxPillSlot uses modelDirectories + remote.llm allowlist and hides on blank acp-* defaults, loading, and non-builtin providers", async (_version, prefix) => {
     const clientMod = await import("../src/client/index.tsx");
     const sandboxBus = await import("../src/client/sandbox-bus.ts");
     const { DEFAULT_LOCAL_SERVER_CONFIG } = await import("../src/shared/types.ts");
@@ -3089,13 +3094,16 @@ describe("dist/client.js ModuleLoader bundle & native DSH UI contracts", () => {
             remoteEventListeners.delete(event);
           };
         },
-        agentRemote: namespace,
-        llm: {
+      },
+      get(name: string) {
+        if (name === `${prefix}agentRemote`) return namespace;
+        if (name === `${prefix}llm`) return {
           listConfigurableProviders: () =>
             new Promise((resolve) => {
               resolveProviders = resolve;
             }),
-        },
+        };
+        return undefined;
       },
       inject: (
         deps: readonly string[],

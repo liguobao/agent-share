@@ -359,18 +359,19 @@ function wrapRemoteNamespace(raw: RawRemoteNamespace): AgentRemoteRpcApi {
   };
 }
 
+function readRemoteNamespace<T>(ctx: DshClientContext, name: string): T | undefined {
+  // DSH 0.4 uses flat Cordis keys. Older gateways publish dotted keys.
+  const service = ctx.get?.(`remote:${name}`) ?? ctx.get?.(`remote.${name}`);
+  if (service != null) return service as T;
+  // Accessing an uninjected namespace through the Cordis proxy can throw.
+  if (ctx.remote && Object.prototype.hasOwnProperty.call(ctx.remote, name)) {
+    return ctx.remote[name] as T | undefined;
+  }
+  return undefined;
+}
+
 function resolveRemoteApi(ctx: DshClientContext): AgentRemoteRpcApi | null {
-  let raw: RawRemoteNamespace | undefined;
-  if (typeof ctx.get === "function") {
-    raw = ctx.get(`remote.${TYPERT_NAMESPACE}`) as RawRemoteNamespace | undefined;
-  }
-  if (
-    !raw &&
-    ctx.remote &&
-    Object.prototype.hasOwnProperty.call(ctx.remote, TYPERT_NAMESPACE)
-  ) {
-    raw = ctx.remote[TYPERT_NAMESPACE] as RawRemoteNamespace | undefined;
-  }
+  const raw = readRemoteNamespace<RawRemoteNamespace>(ctx, TYPERT_NAMESPACE);
   if (!raw) return null;
   return wrapRemoteNamespace(raw);
 }
@@ -462,9 +463,7 @@ export async function apply(
     }
   };
 
-  const remoteLlm =
-    readOptionalClientService<DshRemoteLlmNamespaceLike>(ctx, "remote.llm") ??
-    (ctx.remote?.llm as DshRemoteLlmNamespaceLike | undefined);
+  const remoteLlm = readRemoteNamespace<DshRemoteLlmNamespaceLike>(ctx, "llm");
   const hasRemoteLlmList =
     typeof remoteLlm?.listConfigurableProviders === "function";
   let dynamicBuiltinProviders: Set<string> | null = null;
