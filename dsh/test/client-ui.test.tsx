@@ -1468,7 +1468,7 @@ describe("dist/client.js ModuleLoader bundle & native DSH UI contracts", () => {
       expect(deviceRow.querySelector("strong")?.textContent).toBe("Office Mac");
       expect(deviceRow.querySelector("strong")?.title).toBe("DSH abcdef123456");
       expect(deviceRow.querySelector(".ar-access-name .ar-agent-tags")?.textContent).toContain("Claude Code");
-      expect(deviceRow.textContent).toContain("macOS");
+      expect(deviceRow.textContent).not.toContain("macOS");
       expect(deviceRow.textContent).toContain("DS Harness Remote");
       await act(async () => {
         deviceRow.querySelector<HTMLButtonElement>('[data-testid="member-edit-dsh-test-device"]')!.click();
@@ -1687,10 +1687,9 @@ describe("dist/client.js ModuleLoader bundle & native DSH UI contracts", () => {
       for (const id of ["local-sharing", "remote-servers", "local-features", "components"]) {
         expect(container!.querySelector(`details[data-testid="${id}-section"] > summary`)).toBeTruthy();
       }
-      clipboardReadValue = "agent-remote://alice@100.100.10.20:2222?fp=SHA256:other";
-      await act(async () => {
-        paired.querySelector<HTMLButtonElement>('[data-testid="remote-paste-uri-btn"]')!.click();
-      });
+      expect(paired.querySelector('[data-testid="remote-paste-uri-btn"]')).toBeNull();
+      expect(paired.querySelector('[data-testid="remote-p2p-paste-input"]')).toBeNull();
+      expect(paired.querySelector('[data-testid="remote-refresh-devices-btn"]')).toBeTruthy();
       expect(paired.querySelector('[data-testid="remote-input-host"]')).toBeNull();
       expect(paired.querySelector('[data-testid="remote-select-dsh-device"]')).toBeTruthy();
       expect(paired.querySelector('details [data-testid="remote-preset-fingerprint"]')?.textContent).toBe("SHA256:paired");
@@ -1713,13 +1712,16 @@ describe("dist/client.js ModuleLoader bundle & native DSH UI contracts", () => {
       };
       const probeBtn = remote.querySelector<HTMLButtonElement>('[data-testid="remote-probe-gpu-1"]')!;
       const pairedSwitch = paired.querySelector<HTMLButtonElement>('[role="switch"]')!;
+      const probeLabel = probeBtn.textContent;
       await act(async () => { probeBtn.click(); });
+      expect(probeBtn.textContent).toBe(probeLabel);
+      expect(probeBtn.getAttribute("aria-label")).toBe("Probing...");
       expect(probeBtn.disabled).toBe(true);
       expect(remote.querySelector('.ar-agent-tags [data-tone="neutral"]')).toBeTruthy();
-      expect(paired.querySelector('.ar-transport-tag [data-tone="info"]')).toBeTruthy();
+      expect(paired.querySelector('.ar-access-name strong + .ar-transport-tag [data-tone="info"]')).toBeTruthy();
       expect(paired.querySelector('.ar-access-name > [data-dsh-primitive="StateDot"]')).toBeTruthy();
       expect(remoteRow.querySelector(".ar-access-name .ar-agent-tags")?.textContent).toContain("Claude Code");
-      expect(remoteRow.querySelector(".ar-transport-tag")?.textContent).toBe("Direct SSH");
+      expect(remoteRow.querySelector(".ar-access-name strong + .ar-transport-tag")?.textContent).toBe("Direct SSH");
       expect(remoteRow.querySelector(".ar-access-actions")?.contains(probeBtn)).toBe(true);
       expect(pairedSwitch.disabled).toBe(false);
       expect(localSettingsBtn.disabled).toBe(false);

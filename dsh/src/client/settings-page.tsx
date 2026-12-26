@@ -487,7 +487,6 @@ function RemoteServerEditor({
   const [identityPath, setIdentityPath] = React.useState(initial?.identityPath ?? "");
   const [fingerprint, setFingerprint] = React.useState(initial?.fingerprint ?? "");
   const [pasteNotice, setPasteNotice] = React.useState<string | null>(null);
-  const [p2pPasteValue, setP2pPasteValue] = React.useState("");
   const clipboardRequest = React.useRef(0);
   const [error, setError] = React.useState<string | null>(null);
   const hostInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -501,10 +500,6 @@ function RemoteServerEditor({
     (raw: string): boolean => {
       const parsed = parseAgentRemoteShareUri(raw);
       if (!parsed) return false;
-      if (editingRemote && parsed.transport !== "dsh-remote-p2p") {
-        setError(t.remote.modal.remoteLinkRequired);
-        return true;
-      }
       setTransport(parsed.transport);
       if (parsed.transport === "dsh-remote-p2p") {
         setDshRemoteDeviceId(parsed.dshRemoteDeviceId ?? "");
@@ -526,7 +521,7 @@ function RemoteServerEditor({
       setError(null);
       return true;
     },
-    [editingRemote, t.remote.modal.pasteApplied, t.remote.modal.remoteLinkRequired],
+    [t.remote.modal.pasteApplied],
   );
 
   const handlePasteShareLink = async () => {
@@ -689,18 +684,6 @@ function RemoteServerEditor({
           {t.remote.modal.useInvite}
         </Button>
       )}
-      {editingRemote && clipboardReadable && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          icon={<IconLinkOutlineRegular size={13} />}
-          data-testid="remote-paste-uri-btn"
-          onClick={() => void handlePasteShareLink()}
-        >
-          {t.remote.modal.pasteShareLink}
-        </Button>
-      )}
       <Button
         type="button"
         variant="ghost"
@@ -829,32 +812,6 @@ function RemoteServerEditor({
               </div>
             ) : (
               <>
-                {editingRemote && !clipboardReadable && (
-                  <div style={styles.field}>
-                    <Input
-                      data-testid="remote-p2p-paste-input"
-                      aria-label={t.remote.modal.pasteShareLink}
-                      value={p2pPasteValue}
-                      onPaste={(e) => {
-                        const pasted = e.clipboardData?.getData("text") ?? "";
-                        if (isAgentRemoteShareUri(pasted) && applyShareUri(pasted)) {
-                          e.preventDefault();
-                          setP2pPasteValue("");
-                        }
-                      }}
-                      onChange={(e) => {
-                        const next = e.target.value;
-                        if (isAgentRemoteShareUri(next) && applyShareUri(next)) {
-                          setP2pPasteValue("");
-                          return;
-                        }
-                        setP2pPasteValue(next);
-                      }}
-                      placeholder={t.remote.modal.p2pPastePlaceholder}
-                    />
-                  </div>
-                )}
-
                 <div className="ar-host-alias">
                   <div className="ar-connection-field">
                     <div style={styles.rowBetween}>
@@ -1652,13 +1609,13 @@ function SharedMemberEditor({
           {localAgents.length > 0 && (
             <div style={styles.field} data-testid="member-agents-list">
               <span style={styles.label}>{t.members.modal.allowedAgents}</span>
-              <div style={{ ...styles.row, gap: "10px 24px", minHeight: "34px" }}>
+              <div className="ar-member-agents">
                 {localAgents.map((agent) => {
                   const allowed = !disabledAgents.has(agent.id);
                   return (
                     <div
                       key={agent.id}
-                      style={{ ...styles.row, flexWrap: "nowrap", maxWidth: "100%" }}
+                      style={{ ...styles.row, flexWrap: "nowrap", justifyContent: "space-between", overflowWrap: "anywhere" }}
                       data-testid={`member-agent-toggle-${agent.id}`}
                     >
                       <span style={{ ...styles.rowTitle, minWidth: 0 }}>{agent.name}</span>
@@ -2094,11 +2051,13 @@ export function AgentRemoteSettingsPage({
         }
         .ar-access-list {
           display: grid;
-          grid-template-columns: minmax(0, 1fr) minmax(max-content, 0.7fr) max-content;
+          grid-template-columns: minmax(0, 1fr) max-content;
           column-gap: 16px;
         }
         .ar-access-list > :not(.ar-access-row),
         .ar-access-row > .ar-access-actions ~ * { grid-column: 1 / -1; min-width: 0; }
+        /* Keep long device options in the editor from sizing the shared columns. */
+        .ar-access-list .ar-inline-editor { contain: inline-size; }
         .ar-access-row {
           display: grid;
           grid-column: 1 / -1;
@@ -2107,7 +2066,9 @@ export function AgentRemoteSettingsPage({
           padding: 12px 0;
           row-gap: 8px;
         }
-        .ar-access-name { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 8px; }
+        .ar-access-name { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: center; gap: 4px 8px; }
+        .ar-access-name > :first-child { justify-self: center; }
+        .ar-access-name strong { min-width: min(72px, 100%); overflow-wrap: anywhere; }
         .ar-access-actions {
           grid-column: -2;
           display: flex;
@@ -2119,15 +2080,19 @@ export function AgentRemoteSettingsPage({
         .ar-access-agents { grid-column: 2; }
         @container (max-width: 600px) {
           .ar-access-list { grid-template-columns: minmax(0, 1fr); }
-          .ar-access-row { grid-template-columns: minmax(0, 1fr) auto; }
           .ar-access-address { flex-basis: 100%; }
           .ar-access-name:has(.ar-access-address) { align-items: start; }
-          .ar-access-name:has(.ar-access-address) > :first-child { margin-top: 5px; }
-          .ar-access-row > .ar-transport-tag { justify-self: end; align-self: start; }
+          .ar-access-name:has(.ar-access-address) > :first-child { margin-top: 2px; }
           .ar-access-actions { grid-column: 1 / -1; }
         }
         .ar-member-fields { display: flex; flex-direction: column; gap: 12px; }
         .ar-member-fields input { width: 100%; }
+        .ar-member-agents {
+          display: grid;
+          max-width: 344px;
+          grid-template-columns: repeat(auto-fill, minmax(min(100%, 144px), 1fr));
+          gap: 12px 24px;
+        }
         .ar-agent-tags { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
         .ar-agent-tags > *, .ar-transport-tag { max-width: 100%; white-space: normal; }
         .ar-transport-tag { display: inline-flex; }
@@ -2443,7 +2408,11 @@ export function AgentRemoteSettingsPage({
                           <strong style={styles.rowTitle} title={member.deviceName ? member.username : undefined}>
                             {member.deviceName ?? member.username}
                           </strong>
-                          {member.devicePlatform && <span style={styles.muted}>{member.devicePlatform}</span>}
+                          <span className="ar-transport-tag">
+                            <Tag tone={member.isDevice ? "info" : "neutral"}>
+                              {member.isDevice ? t.remote.modal.transportP2p : t.remote.modal.transportDirect}
+                            </Tag>
+                          </span>
                         </div>
                         {localServer.agents.length > 0 && (
                           <div className="ar-agent-tags ar-access-agents">
@@ -2461,11 +2430,6 @@ export function AgentRemoteSettingsPage({
                           </div>
                         )}
                       </div>
-                      <span className="ar-transport-tag">
-                        <Tag tone={member.isDevice ? "info" : "neutral"}>
-                          {member.isDevice ? t.remote.modal.transportP2p : t.remote.modal.transportDirect}
-                        </Tag>
-                      </span>
                       <div className="ar-access-actions">
                         {member.isDevice || !localCfg.enabled ? null : member.shareSecret ? (
                           <Button
@@ -2596,6 +2560,11 @@ export function AgentRemoteSettingsPage({
                         ? card.name.slice(0, 8) + "…"
                         : card.name}
                     </strong>
+                    <span className="ar-transport-tag">
+                      <Tag tone={card.transport === "dsh-remote-p2p" ? "info" : "neutral"}>
+                        {card.transport === "dsh-remote-p2p" ? t.remote.modal.transportP2p : t.remote.modal.transportDirect}
+                      </Tag>
+                    </span>
                     {card.transport !== "dsh-remote-p2p" && (
                       <span className="ar-access-address" style={styles.monoAddress}>{card.username}@{card.host}</span>
                     )}
@@ -2608,21 +2577,17 @@ export function AgentRemoteSettingsPage({
                     </div>
                   )}
                 </div>
-                <span className="ar-transport-tag">
-                  <Tag tone={card.transport === "dsh-remote-p2p" ? "info" : "neutral"}>
-                    {card.transport === "dsh-remote-p2p" ? t.remote.modal.transportP2p : t.remote.modal.transportDirect}
-                  </Tag>
-                </span>
                 <div className="ar-access-actions">
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     data-testid={`remote-probe-${card.id}`}
+                    aria-label={pending === "probe" ? t.remote.probing : t.remote.probe}
                     disabled={Boolean(pending)}
                     onClick={() => void runRowAction(key, "probe", () => api.probeRemoteServer(card.id))}
                   >
-                    {pending === "probe" ? t.remote.probing : t.remote.probe}
+                    {t.remote.probe}
                   </Button>
                   <Button
                     type="button"
